@@ -36,7 +36,7 @@ st.markdown("""
 </style>
 <div class="hero-card">
     <h1>🛡️ Job Application Scam Detector</h1>
-    <p>Job description paste cheyyandi — adi Real ah leka Scam ah, mariyu red flags emunnayo chuddam.</p>
+    <p>Paste a job description or offer message to check whether it is legitimate or a scam, along with red flags.</p>
 </div>
 """, unsafe_allow_html=True)
 
@@ -75,7 +75,7 @@ job_text = st.text_area("Paste Job Description / Offer Message:", height=200, pl
 
 if st.button("Analyze Job Posting", type="primary"):
     if not job_text.strip():
-        st.warning("Mundhu edaina job description paste cheyyandi.")
+st.warning("Please paste a job description first.")
     else:
         flags = check_red_flags(job_text)
         
@@ -91,10 +91,9 @@ if st.button("Analyze Job Posting", type="primary"):
                 else:
                     st.success(f"✅ **Looks Legitimate / Real Job.**" + (f" (Scam Risk: {prob:.1f}%)" if prob is not None else ""))
             except Exception as e:
-                st.info("ML model local environment lo run avvaledhu, rule-based fallback use chestunnam.")
+st.info("ML model could not run in this environment; using rule-based fallback.")
         else:
-            st.info("ML model load avvaledhu (Cloud deploy lo load avuthundi). Rule-based check result:")
-
+            st.info("ML model not loaded; using rule-based check results:")
         if flags:
             st.subheader("🚩 Red Flags Found:")
             for f in flags:
