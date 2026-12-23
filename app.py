@@ -3,13 +3,42 @@ import joblib
 import os
 import sys
 
-# src/red_flags.py ni import cheyadaniki path add chestunnam
+
 sys.path.append(os.path.join(os.path.dirname(__file__), "src"))
 
 st.set_page_config(page_title="Job Scam Detector", page_icon="🛡️", layout="centered")
-
-st.title("🛡️ Job Application Scam Detector")
-st.write("Job description paste cheyyandi — adi Real ah leka Scam ah, mariyu red flags emunnayo chuddam.")
+st.markdown("""
+<style>
+    .hero-card {
+        background: linear-gradient(135deg, #2563EB 0%, #0EA5E9 55%, #10B981 100%);
+        padding: 22px 26px;
+        border-radius: 16px;
+        color: #FFFFFF;
+        margin: 8px 0 18px 0;
+        box-shadow: 0 10px 24px rgba(37, 99, 235, 0.16);
+    }
+    .hero-card h1 {
+        margin: 0 0 6px 0;
+        font-size: 1.9rem;
+        color: #FFFFFF;
+    }
+    .hero-card p {
+        margin: 0;
+        font-size: 0.98rem;
+        opacity: 0.96;
+    }
+    div.stButton > button[kind="primary"] {
+        background: linear-gradient(90deg, #2563EB, #4F46E5);
+        border: none;
+        border-radius: 10px;
+        font-weight: 600;
+    }
+</style>
+<div class="hero-card">
+    <h1>🛡️ Job Application Scam Detector</h1>
+    <p>Job description paste cheyyandi — adi Real ah leka Scam ah, mariyu red flags emunnayo chuddam.</p>
+</div>
+""", unsafe_allow_html=True)
 
 MODEL_PATH = os.path.join("models", "baseline_tfidf_lr.joblib")
 
