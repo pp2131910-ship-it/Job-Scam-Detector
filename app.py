@@ -1,12 +1,12 @@
-import streamlit as st
-import joblib
 import os
 import sys
-
+import joblib
+import streamlit as st
 
 sys.path.append(os.path.join(os.path.dirname(__file__), "src"))
 
 st.set_page_config(page_title="Job Scam Detector", page_icon="🛡️", layout="centered")
+
 st.markdown("""
 <style>
     .hero-card {
@@ -42,6 +42,7 @@ st.markdown("""
 
 MODEL_PATH = os.path.join("models", "baseline_tfidf_lr.joblib")
 
+
 @st.cache_resource
 def load_model():
     if os.path.exists(MODEL_PATH):
@@ -51,9 +52,10 @@ def load_model():
             return None
     return None
 
+
 model = load_model()
 
-# Rule-based fallback check
+
 def check_red_flags(text):
     try:
         import red_flags
@@ -61,38 +63,60 @@ def check_red_flags(text):
             return red_flags.find_red_flags(text)
     except Exception:
         pass
-    
-    # Basic built-in keywords fallback
+
     keywords = [
-        "registration fee", "pay upfront", "wire transfer", "whatsapp only",
-        "telegram", "no interview", "urgent hiring", "gmail.com", "yahoo.com",
-        "earn daily", "bank details", "security deposit", "lottery"
+        "registration fee",
+        "pay upfront",
+        "wire transfer",
+        "whatsapp only",
+        "telegram",
+        "no interview",
+        "urgent hiring",
+        "gmail.com",
+        "yahoo.com",
+        "earn daily",
+        "bank details",
+        "security deposit",
+        "lottery",
     ]
     text_lower = text.lower()
     return [kw for kw in keywords if kw in text_lower]
 
-job_text = st.text_area("Paste Job Description / Offer Message:", height=200, placeholder="e.g., Urgent hiring! Earn 50,000/month with no interview. Pay Rs. 500 registration fee...")
+
+job_text = st.text_area(
+    "Paste Job Description / Offer Message:",
+    height=200,
+    placeholder="e.g., Urgent hiring! Earn ₹50,000/month with no interview. Pay ₹500 registration fee...",
+)
+
 if st.button("Analyze Job Posting", type="primary"):
-if not job_text.strip():
-    st.warning("Please paste a job description first.")
+    if not job_text.strip():
+        st.warning("Please paste a job description first.")
     else:
         flags = check_red_flags(job_text)
-        
+
         if model is not None:
             try:
                 pred = model.predict([job_text])[0]
                 prob = None
                 if hasattr(model, "predict_proba"):
                     prob = model.predict_proba([job_text])[0][1] * 100
-                
+
                 if pred == 1:
-                    st.error(f"🚨 **Potential SCAM / Fake Job Detected!**" + (f" (Scam Confidence: {prob:.1f}%)" if prob is not None else ""))
+                    msg = "**Potential SCAM / Fake Job Detected!**"
+                    if prob is not None:
+                        msg += f" (Scam Confidence: {prob:.1f}%)"
+                    st.error(msg)
                 else:
-                    st.success(f"✅ **Looks Legitimate / Real Job.**" + (f" (Scam Risk: {prob:.1f}%)" if prob is not None else ""))
-            except Exception as e:
-st.info("ML model could not run in this environment; using rule-based fallback.")
+                    msg = "**Looks Legitimate / Real Job.**"
+                    if prob is not None:
+                        msg += f" (Scam Risk: {prob:.1f}%)"
+                    st.success(msg)
+            except Exception:
+                st.info("ML model could not run in this environment; using rule-based fallback.")
         else:
             st.info("ML model not loaded; using rule-based check results:")
+
         if flags:
             st.subheader("🚩 Red Flags Found:")
             for f in flags:
