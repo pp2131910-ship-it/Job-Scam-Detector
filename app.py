@@ -74,8 +74,8 @@ def check_red_flags(text):
 job_text = st.text_area("Paste Job Description / Offer Message:", height=200, placeholder="e.g., Urgent hiring! Earn 50,000/month with no interview. Pay Rs. 500 registration fee...")
 
 if st.button("Analyze Job Posting", type="primary"):
-    if not job_text.strip():
-st.warning("Please paste a job description first.")
+if not job_text.strip():
+    st.warning("Please paste a job description first.")
     else:
         flags = check_red_flags(job_text)
         
