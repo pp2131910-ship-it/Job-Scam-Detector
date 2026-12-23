@@ -122,4 +122,71 @@ def check_red_flags(text):
                     flags.append("google form application link")
             if any(tld in url for tld in SUSPICIOUS_TLDS):
                 if "suspicious domain extension" not in flags:
-                    flags.append("suspicious domain extension
+                    flags.append("suspicious domain extension")
+            if re.search(r"https?://\d+\.\d+\.\d+\.\d+", url):
+                if "raw ip-address link" not in flags:
+                    flags.append("raw ip-address link")
+
+    return flags
+
+
+def compute_risk_score(text, model_prob, flags):
+    score = (model_prob * 100.0) if model_prob is not None else 20.0
+
+    urls = extract_urls(text)
+    stripped = text.strip()
+    is_link_only = bool(urls) and len(stripped.split()) <= 3
+
+    if is_link_only:
+        score = max(score, 58.0)
+
+    flag_bonus = min(len(flags) * 14.0, 45.0)
+    score = min(100.0, score + flag_bonus)
+    return round(score, 1)
+
+
+job_text = st.text_area(
+    "Paste Job Description / Offer Message / Link:",
+    height=200,
+    placeholder="e.g., Urgent hiring! Apply here: https://bit.ly/fake-job or pay ₹500 registration fee...",
+)
+
+if st.button("Analyze Job Posting", type="primary"):
+    if not job_text.strip():
+        st.warning("Please paste a job description or link first.")
+    else:
+        flags = check_red_flags(job_text)
+        model_prob = None
+        model_used = False
+
+        if model is not None:
+            try:
+                if hasattr(model, "predict_proba"):
+                    model_prob = float(model.predict_proba([job_text])[0][1])
+                else:
+                    pred = int(model.predict([job_text])[0])
+                    model_prob = 0.85 if pred == 1 else 0.20
+                model_used = True
+            except Exception:
+                st.info("ML model could not run in this environment; using rule-based fallback.")
+        else:
+            st.info("ML model not loaded; using rule-based check results:")
+
+        risk_score = compute_risk_score(job_text, model_prob, flags)
+
+        if risk_score >= 70:
+            st.error(f"🚨 **Potential SCAM / Fake Job Detected!** (Risk Score: {risk_score}%)")
+        elif risk_score >= 45:
+            st.warning(f"⚠️ **Suspicious / Needs Verification** (Risk Score: {risk_score}%)")
+        else:
+            st.success(f"✅ **Looks Legitimate / Real Job.** (Risk Score: {risk_score}%)")
+
+        if model_used and model_prob is not None:
+            st.caption(f"ML model scam probability: {model_prob * 100:.1f}% | Combined with link & keyword heuristics.")
+
+        if flags:
+            st.subheader("🚩 Red Flags Found:")
+            for f in flags:
+                st.markdown(f"- `{f}`")
+        else:
+            st.write("No obvious red-flag keywords or suspicious links detected.")
