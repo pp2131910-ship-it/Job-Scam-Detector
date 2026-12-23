@@ -137,10 +137,21 @@ def compute_risk_score(text, model_prob, flags):
     stripped = text.strip()
     is_link_only = bool(urls) and len(stripped.split()) <= 3
 
-    if is_link_only:
-        score = max(score, 58.0)
+    is_google_form = any(
+        ("forms.gle" in u) or ("docs.google.com/forms" in u) for u in urls
+    )
+    is_academic_or_gov = any(
+        re.search(r"\.(?:edu|ac\.in|gov\.in)(?:/|$)", u) for u in urls
+    )
 
-    flag_bonus = min(len(flags) * 14.0, 45.0)
+    if is_link_only:
+        floor = 40.0 if is_google_form else 58.0
+        score = max(score, floor)
+
+    if is_academic_or_gov:
+        score = max(0.0, score - 20.0)
+
+    flag_bonus = min(len(flags) * 10.0, 30.0)
     score = min(100.0, score + flag_bonus)
     return round(score, 1)
 
