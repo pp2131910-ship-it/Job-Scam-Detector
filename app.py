@@ -4,7 +4,16 @@ import sys
 import joblib
 import streamlit as st
 
-sys.path.append(os.path.join(os.path.dirname(__file__), "src"))
+REPO_ROOT = os.path.dirname(os.path.abspath(__file__))
+SRC_DIR = os.path.join(REPO_ROOT, "src")
+for path in (REPO_ROOT, SRC_DIR):
+    if path not in sys.path:
+        sys.path.insert(0, path)
+
+try:
+    from src.url_analyzer import analyze_text_urls
+except ImportError:
+    analyze_text_urls = None
 
 st.set_page_config(page_title="Job Scam Detector", page_icon="🛡️", layout="centered")
 
@@ -41,7 +50,7 @@ st.markdown("""
 </div>
 """, unsafe_allow_html=True)
 
-MODEL_PATH = os.path.join("models", "baseline_tfidf_lr.joblib")
+MODEL_PATH = os.path.join(REPO_ROOT, "models", "baseline_tfidf_lr.joblib")
 
 
 @st.cache_resource
@@ -130,7 +139,7 @@ def check_red_flags(text):
     return flags
 
 
-def compute_risk_score(text, model_prob, flags):
+def compute_risk_score(text, model_prob, flags, url_findings=None):
     score = (model_prob * 100.0) if model_prob is not None else 20.0
 
     urls = extract_urls(text)
@@ -153,6 +162,11 @@ def compute_risk_score(text, model_prob, flags):
 
     flag_bonus = min(len(flags) * 10.0, 30.0)
     score = min(100.0, score + flag_bonus)
+
+    if url_findings:
+        delta_sum = sum(float(item.get("risk_delta", 0.0)) for item in url_findings)
+        score = max(0.0, min(100.0, score + delta_sum))
+
     return round(score, 1)
 
 
@@ -167,6 +181,7 @@ if st.button("Analyze Job Posting", type="primary"):
         st.warning("Please paste a job description or link first.")
     else:
         flags = check_red_flags(job_text)
+        url_findings = analyze_text_urls(job_text) if callable(analyze_text_urls) else []
         model_prob = None
         model_used = False
 
@@ -183,7 +198,7 @@ if st.button("Analyze Job Posting", type="primary"):
         else:
             st.info("ML model not loaded; using rule-based check results:")
 
-        risk_score = compute_risk_score(job_text, model_prob, flags)
+        risk_score = compute_risk_score(job_text, model_prob, flags, url_findings=url_findings)
 
         if risk_score >= 70:
             st.error(f"🚨 **Potential SCAM / Fake Job Detected!** (Risk Score: {risk_score}%)")
@@ -193,7 +208,7 @@ if st.button("Analyze Job Posting", type="primary"):
             st.success(f"✅ **Looks Legitimate / Real Job.** (Risk Score: {risk_score}%)")
 
         if model_used and model_prob is not None:
-            st.caption(f"ML model scam probability: {model_prob * 100:.1f}% | Combined with link & keyword heuristics.")
+            st.caption(f"ML model scam probability: {model_prob * 100:.1f}% | Combined with link, URL & keyword checks.")
 
         if flags:
             st.subheader("🚩 Red Flags Found:")
@@ -201,3 +216,15 @@ if st.button("Analyze Job Posting", type="primary"):
                 st.markdown(f"- `{f}`")
         else:
             st.write("No obvious red-flag keywords or suspicious links detected.")
+
+        if url_findings:
+            st.subheader("🔗 URL Risk Analysis:")
+            for item in url_findings:
+                url_label = item.get("url", "unknown")
+                delta = item.get("risk_delta", 0)
+                reasons = item.get("reasons") or []
+                if item.get("is_trusted"):
+                    st.success(f"`{url_label}` — Trusted domain (delta: {delta})")
+                else:
+                    reason_text = ", ".join(reasons) if reasons else "flagged by URL analyzer"
+                    st.warning(f"`{url_label}` — {reason_text} (delta: {delta})")
